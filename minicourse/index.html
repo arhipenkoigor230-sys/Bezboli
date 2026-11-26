@@ -1485,6 +1485,21 @@ _tmr.push({id: "3798461", type: "pageView", start: (new Date()).getTime()});
         if (modalBots && !modalBots.hidden) closeModal(modalBots);
     });
 
+    var LEAD_API = 'https://panel.bezbolischool.online/api/lead';
+
+    function applyBotLinks(code) {
+        var tg = document.getElementById('botLinkTg');
+        var vk = document.getElementById('botLinkVk');
+        var val = code || refParam;
+        if (!val) return;
+        if (tg) {
+            tg.href = 'https://t.me/Bezbolimassage_bot?start=' + encodeURIComponent(val);
+        }
+        if (vk) {
+            vk.href = 'https://vk.com/im?sel=-198807271&ref=' + encodeURIComponent(val);
+        }
+    }
+
     if (accessForm) {
         accessForm.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -1497,26 +1512,40 @@ _tmr.push({id: "3798461", type: "pageView", start: (new Date()).getTime()});
                 alert('Заполните все поля и подтвердите согласие на обработку данных');
                 return;
             }
+            if (phone.value.replace(/\D/g, '').length !== 11) {
+                alert('Введите номер телефона полностью, например +7 978 123-45-67');
+                phone.focus();
+                return;
+            }
 
             closeModal(modalForm);
             openModal(modalBots);
+
+            var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            if (ctrl) setTimeout(function () { ctrl.abort(); }, 6000);
+            fetch(LEAD_API, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: name.value.trim(),
+                    phone: phone.value,
+                    source: 'minicourse',
+                    utm: refParam || '',
+                    page: location.href
+                }),
+                signal: ctrl ? ctrl.signal : undefined
+            }).then(function (res) {
+                return res.ok ? res.json() : null;
+            }).then(function (data) {
+                if (data && data.ok === true && data.code) {
+                    applyBotLinks(data.code);
+                }
+            }).catch(function () {});
         });
     }
 
-        // 🆕 Подставляем UTM в ссылки на ботов
-    var botLinkTg = document.getElementById('botLinkTg');
-    var botLinkVk = document.getElementById('botLinkVk');
-
-    if (refParam) {
-        if (botLinkTg) {
-            botLinkTg.href = 'https://t.me/Bezbolimassage_bot?start=' + encodeURIComponent(refParam);
-        }
-        if (botLinkVk) {
-            // VK использует параметр ref в ссылке на бота
-            botLinkVk.href = 'https://vk.com/im?sel=-198807271&ref=' + encodeURIComponent(refParam);
-        }
-        console.log('[UTM] Ссылки на ботов обновлены с ref=' + refParam);
-    }
+    // Подставляем UTM (или код заявки) в ссылки на ботов
+    applyBotLinks('');
 
     // Обработка перехода по deep-link (мобильные)
     document.querySelectorAll('.bot-btn').forEach(function(link) {
